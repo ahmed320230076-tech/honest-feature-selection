@@ -22,11 +22,12 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "experiments"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+src = ["src", "experiments"]
 extend-exclude = ["notebooks"]
 
 [tool.ruff.lint]
