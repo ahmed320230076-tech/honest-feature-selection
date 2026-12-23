@@ -5,6 +5,7 @@ import csv
 import json
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -151,7 +152,7 @@ def load_model(path):
             model = json.load(file)
     except OSError as error:
         raise data.DataError(f"cannot open {path}: {error.strerror}") from None
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: thousands of brackets in each other
         raise data.DataError(f"{path} is not a JSON file") from None
     if not isinstance(model, dict) or model.get("format") != FORMAT:
         raise data.DataError(f"{path} is not a model saved by honestsearch fit --save")
@@ -172,7 +173,12 @@ def predict(model, X):
 
 
 def _fit_command(args):
-    X, y, feature_names, class_names = data.read_csv(args.data, args.target, args.positive)
+    # The search takes a while, so a mistake in this path should show before it.
+    if args.save and not Path(args.save).absolute().parent.is_dir():
+        raise data.DataError(f"cannot write {args.save}: there is no such folder")
+    X, y, feature_names, class_names = data.read_csv(
+        args.data, args.target, args.positive, args.ignore
+    )
     result = fit(X, y, args.seed, args.budget)
     print(report(result, y, feature_names, class_names, args.target))
     if args.save:
@@ -209,7 +215,8 @@ def _predict_command(args):
             out.close()
             print(f"{data.counted(len(probability), 'prediction')} written to {args.out}")
     except OSError as error:
-        raise data.DataError(f"cannot write {args.out}: {error.strerror}") from None
+        place = args.out or "the predictions"
+        raise data.DataError(f"cannot write {place}: {error.strerror}") from None
 
 
 def _parser():
@@ -223,6 +230,13 @@ def _parser():
     fit_parser.add_argument("data", help="CSV file with a line of column names")
     fit_parser.add_argument("--target", required=True, help="column with the two classes")
     fit_parser.add_argument("--positive", help="the class to call positive (default: the smaller)")
+    fit_parser.add_argument(
+        "--ignore",
+        action="append",
+        default=[],
+        metavar="COLUMN",
+        help="a column to leave out, such as a patient number; can be given again",
+    )
     fit_parser.add_argument("--save", help="write the model to this JSON file")
     fit_parser.set_defaults(run=_fit_command)
 
@@ -231,7 +245,12 @@ def _parser():
     demo_parser.set_defaults(run=_demo_command)
 
     for sub in (fit_parser, demo_parser):
-        sub.add_argument("--budget", type=int, default=1000, help="candidates one search would try")
+        sub.add_argument(
+            "--budget",
+            type=int,
+            default=1000,
+            help=f"candidates one search would try, in steps of {BUDGET_STEP} (default: 1000)",
+        )
         sub.add_argument("--seed", type=int, default=0)
 
     predict_parser = commands.add_parser("predict", help="use a saved model")

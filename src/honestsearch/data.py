@@ -88,43 +88,52 @@ def _listed(names, limit=8):
     return shown if len(names) <= limit else f"{shown}, ... ({len(names)} in all)"
 
 
+@dataclass
+class _Table:
+    names: list
+    rows: list  # lists of text, as long as names
+    lines: list  # where each row is in the file, for messages
+
+
 def _read_table(path):
-    """Column names and rows of text."""
     try:
         with open(path, newline="", encoding="utf-8-sig") as file:
-            lines = [line for line in csv.reader(file) if line]
+            reader = csv.reader(file)
+            # Empty lines are no rows, but they count in the line numbers.
+            lines = [(reader.line_num, line) for line in reader if line]
     except OSError as error:
         raise DataError(f"cannot open {path}: {error.strerror}") from None
     except (UnicodeDecodeError, csv.Error):
         raise DataError(f"cannot read {path}: it is not a CSV file in UTF-8") from None
     if len(lines) < 2:
         _fail(path, ["it needs a line of column names and at least one row"])
-    names = [name.strip() for name in lines[0]]
+    names = [name.strip() for name in lines[0][1]]
     for mark, word in ((";", "semicolons"), ("\t", "tabs")):
         if len(names) == 1 and mark in names[0]:
             _fail(path, [f"columns must be separated by commas, but the first line has {word}"])
     problems = []
-    doubles = sorted({name for name in names if names.count(name) > 1})
+    doubles = sorted({name for name in names if name and names.count(name) > 1})
     if doubles:
         problems.append("column names used twice: " + _listed(doubles))
-    ragged = [i + 2 for i, row in enumerate(lines[1:]) if len(row) != len(names)]
+    ragged = [number for number, row in lines[1:] if len(row) != len(names)]
     if ragged:
         who = counted(len(ragged), "line has", "lines have")
         problems.append(f"{who} the wrong number of values (first: {ragged[0]})")
     if problems:
         _fail(path, problems)
-    return names, [[value.strip() for value in row] for row in lines[1:]]
+    rows = [[value.strip() for value in row] for _, row in lines[1:]]
+    return _Table(names, rows, [number for number, _ in lines[1:]])
 
 
-def _numbers(names, rows, columns, problems):
+def _numbers(table, columns, problems):
     """The given columns as numbers; problems are added to the list."""
-    X = np.zeros((len(rows), len(columns)))
+    X = np.zeros((len(table.rows), len(columns)))
     for j, column in enumerate(columns):
         missing, text, extreme = [], [], []
-        for i, row in enumerate(rows):
+        for i, row in enumerate(table.rows):
             value = row[column]
             if value.lower() in MISSING:
-                missing.append(i + 2)
+                missing.append(table.lines[i])
                 continue
             try:
                 X[i, j] = float(value)
@@ -135,7 +144,7 @@ def _numbers(names, rows, columns, problems):
                 text.append(value)
             elif X[i, j] != 0 and not SMALLEST <= abs(X[i, j]) <= LARGEST:
                 extreme.append(value)
-        name = names[column]
+        name = table.names[column]
         if missing:
             how_many = counted(len(missing), "missing value")
             problems.append(f"column '{name}': {how_many} (first in line {missing[0]})")
@@ -153,21 +162,30 @@ def _numbers(names, rows, columns, problems):
     return X
 
 
-def read_csv(path, target, positive=None):
-    """Read a table for `fit`: every column but the target must be numbers.
+def read_csv(path, target, positive=None, ignore=()):
+    """Read a table for `fit`: every column but the target and the ignored ones must be numbers.
 
     Returns X, y (1 for the positive class), feature names and the two class names (negative,
     positive). Without `positive`, the smaller class is the positive one.
     """
-    names, rows = _read_table(path)
+    table = _read_table(path)
+    names, rows = table.names, table.rows
     problems = []
-    if target not in names:
-        _fail(path, [f"there is no column '{target}' (columns: {_listed(names)})"])
+    for name in (target, *ignore):
+        if name not in names:
+            _fail(path, [f"there is no column '{name}' (columns: {_listed(names)})"])
     label_column = names.index(target)
-    features = [j for j in range(len(names)) if j != label_column]
+    features = [j for j, name in enumerate(names) if name != target and name not in ignore]
     if not features:
         problems.append("there are no feature columns besides the target")
-    X = _numbers(names, rows, features, problems)
+    if "" in names:
+        # A row number would be a feature, and in a sorted file it would give the answer away.
+        problems.append(
+            f"column {names.index('') + 1} has no name; "
+            "delete it if it only counts the rows, or if every line ends with a comma"
+        )
+        features = [j for j in features if names[j]]
+    X = _numbers(table, features, problems)
 
     labels = [row[label_column] for row in rows]
     empty = sum(label.lower() in MISSING for label in labels)
@@ -203,12 +221,12 @@ def read_csv(path, target, positive=None):
 
 def read_features(path, feature_names):
     """Read the named columns of a CSV file, in the order given. Other columns are ignored."""
-    names, rows = _read_table(path)
-    absent = [name for name in feature_names if name not in names]
+    table = _read_table(path)
+    absent = [name for name in feature_names if name not in table.names]
     if absent:
         _fail(path, ["missing columns: " + _listed(absent)])
     problems = []
-    X = _numbers(names, rows, [names.index(name) for name in feature_names], problems)
+    X = _numbers(table, [table.names.index(name) for name in feature_names], problems)
     if problems:
         _fail(path, problems)
     return X

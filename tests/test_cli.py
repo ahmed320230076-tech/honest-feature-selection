@@ -136,7 +136,9 @@ def test_saved_model_answers_like_the_one_in_memory(fitted, capsys):
         (["fit", "{folder}/data.csv", "--target", "kind", "--budget", "10"], "at least 100"),
         (["fit", "{folder}/data.csv", "--target", "kind", "--seed", "-1"], "--seed"),
         (["predict", "{folder}/none.json", "{folder}/data.csv"], "cannot open"),
+        (["fit", "{folder}/data.csv", "--target", "kind", "--ignore", "id"], "no column 'id'"),
         (["predict", "{folder}/data.csv", "{folder}/data.csv"], "not a JSON file"),
+        (["predict", "{folder}/deep.json", "{folder}/data.csv"], "not a JSON file"),
         (["predict", "{folder}/other.json", "{folder}/data.csv"], "not a model saved"),
         (["predict", "{folder}/broken.json", "{folder}/data.csv"], "incomplete or damaged"),
         (["predict", "{folder}/model.json", "{folder}/short.csv"], "missing columns"),
@@ -150,6 +152,7 @@ def test_bad_input_gives_exit_code_2_and_a_message(fitted, capsys, arguments, ex
     folder, _, _ = fitted
     (folder / "other.json").write_text("{}", encoding="utf-8")
     (folder / "broken.json").write_text(json.dumps({"format": cli.FORMAT}), encoding="utf-8")
+    (folder / "deep.json").write_text("[" * 100_000, encoding="utf-8")
     (folder / "short.csv").write_text("size,age\n1,2\n", encoding="utf-8")
     assert cli.main([a.format(folder=folder) for a in arguments]) == 2
     captured = capsys.readouterr()
@@ -157,11 +160,41 @@ def test_bad_input_gives_exit_code_2_and_a_message(fitted, capsys, arguments, ex
     assert captured.out == ""
 
 
-def test_save_to_a_missing_folder(fitted, capsys):
+def test_a_path_that_cannot_be_written_is_refused_before_the_search(fitted, capsys, monkeypatch):
+    folder, _, _ = fitted
+    monkeypatch.setattr(cli, "fit", None)  # a search would fail
+    arguments = ["fit", str(folder / "data.csv"), "--target", "kind"]
+    assert cli.main([*arguments, "--save", str(folder / "no" / "model.json")]) == 2
+    assert "no such folder" in capsys.readouterr().err
+
+
+def test_a_model_that_cannot_be_written_gives_a_message(fitted, capsys):
     folder, _, _ = fitted
     arguments = ["fit", str(folder / "data.csv"), "--target", "kind", "--budget", "100"]
-    assert cli.main([*arguments, "--save", str(folder / "no" / "model.json")]) == 2
+    assert cli.main([*arguments, "--save", str(folder)]) == 2  # a folder, not a file
     assert "cannot write" in capsys.readouterr().err
+
+
+def test_ignored_columns_are_neither_used_nor_needed(fitted, capsys):
+    folder, _, _ = fitted
+    arguments = ["fit", str(folder / "data.csv"), "--target", "kind", "--budget", "100"]
+    arguments += ["--ignore", "noise", "--ignore", "dose", "--save", str(folder / "two.json")]
+    assert cli.main(arguments) == 0
+    assert "80 rows, 2 features" in capsys.readouterr().out
+    assert cli.load_model(folder / "two.json")["features"] == ["size", "age"]
+    (folder / "two.csv").write_text("age,size\n40,1\n", encoding="utf-8")
+    assert cli.main(["predict", str(folder / "two.json"), str(folder / "two.csv")]) == 0
+
+
+def test_predictions_that_cannot_be_printed_give_a_message(fitted, capsys, monkeypatch):
+    class Closed(io.StringIO):
+        def write(self, text):
+            raise OSError(22, "Invalid argument")
+
+    folder, _, _ = fitted
+    monkeypatch.setattr(sys, "stdout", Closed())
+    assert cli.main(["predict", str(folder / "model.json"), str(folder / "data.csv")]) == 2
+    assert "cannot write the predictions: Invalid argument" in capsys.readouterr().err
 
 
 def test_demo(capsys):

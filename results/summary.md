@@ -68,7 +68,7 @@ The truth, mean over 30 repeats. Features chosen, on average: real diagnoses 6.6
 | 200 | 63.5% | 52.3% | 50.8% | 98.9% | 96.3% | 95.9% |
 | 400 | 59.4% | 51.2% | 50.1% | 98.3% | 96.5% | 96.8% |
 
-Means over 30 repeats. The truth is that of the genetic search's network.
+Means over 30 repeats. The truth is that of the genetic search's network. The honest score judges the network of one team.
 
 ## The notebook on other splits
 

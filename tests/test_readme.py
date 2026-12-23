@@ -123,6 +123,10 @@ def networks():
     return count
 
 
+def tool_level():
+    return float(re.search(r"if p >= ([\d.]+):", inspect.getsource(cli.report))[1])
+
+
 # fmt: off
 # The claims, in the order of the README.
 
@@ -143,16 +147,16 @@ def opening():
     assert abs((high - low) / 2 - 1.96 * (0.25 / (150 + 1.96**2)) ** 0.5) < 1e-4  # a 95% one
     assert luck("genetic", "coins") > 5
     yield ("**The search finds patterns in coin flips and sounds sure of them.** The usual {}% "
-           "interval around its score contained the truth in {} of {} repeats.",
-           95, covered("genetic", "coins"), repeats)
+           "interval around its score should contain the truth about {} times in {}. It did so {} "
+           "times.", 95, round(0.95 * repeats), repeats, covered("genetic", "coins"))
     assert validate.FOLDS == 5  # the README says "fifth"
     yield ("**{} blind teams get the score right.** Each team searches without one fifth of the "
            "patients and is then judged on them.", WORDS[validate.FOLDS].capitalize())
     networks()
     yield "All {} together train as many networks as the one search.", WORDS[validate.FOLDS]
     assert all(abs(luck("teams_one", on)) < 1 for on in DATA)
-    yield ("On average, their score was less than {} point away from the truth on each of {} data "
-           "sets.", 1, WORDS[len(DATA)])
+    yield ("Averaged over {} repeats, their score was less than {} point away from the truth on "
+           "each of {} data sets.", len(column("teams_one")), 1, WORDS[len(DATA)])
     most = round(max(luck("genetic", on) for on in DATA))
     yield "The search's own score was up to {} points too high.", most
 
@@ -163,7 +167,8 @@ def course_and_pair():
     others = [
         right["searched_evolution"][s] - right["baseline"][s] for s in right["baseline"] if s != 42
     ]
-    yield "Its search got {} more of {} patients right.", gain, size
+    yield ("Its final network got {} more of {} patients right than the one without a search.",
+           gain, size)
     yield ("On {} other random splits of the same patients, the same code got {} fewer right on",
            len(others), round(-np.mean(others)))
     assert sum(d >= gain for d in others) == 1
@@ -189,8 +194,8 @@ def course_and_pair():
     assert "def test_a_whole_team_never_sees_its_fold" in source("tests/test_leaks.py")
     yield ("Each team runs a search of its own and never sees its fifth of the patients, not even "
            "to scale the numbers. Only its winner is judged there. So no patient helps to choose "
-           "the network that is judged on them, and the {} fifths together give one score over all "
-           "patients.", WORDS[validate.FOLDS])
+           "the network that is judged on them. The {} fifths together give one score over all "
+           "patients, the honest score.", WORDS[validate.FOLDS])
     five = WORDS[validate.FOLDS]
     yield ("A team tries {} candidates instead of {}. That way the searches of the {} teams "
            "train {} networks in all, exactly as many as the single search. For predictions, the "
@@ -247,8 +252,15 @@ def results():
     teams = pair_choices("team ")
     assert 0 < sum(not {"3", "17"} <= chosen for chosen in teams) < len(teams) / 2  # "sometimes"
     yield ("They also beat the winner of the one search on the real diagnoses and the digits, by "
-           "{} and {} points. On the hidden pair they lose {} points: {} candidates are sometimes "
-           "too few to find both numbers.", *(f"{abs(g):.1f}" for g in gain), team_candidates())
+           "{} and {} points.", *(f"{g:.1f}" for g in gain[:2]))
+    lead = [mean("teams", on=on) - mean("genetic_top5", on=on) for on in REAL]
+    yield ("Part of that is the voting itself: against the {} best of the one search, voting too, "
+           "the lead is {} and {} points.", WORDS[validate.FOLDS], *(f"{g:.1f}" for g in lead))
+    more, half = report.interval(report.paired(column("teams"), column("plain")))
+    assert abs(more) < half
+    yield ("And on the real diagnoses, no search at all is just as good.",)
+    yield ("On the hidden pair the {} lose {} points: {} candidates are sometimes too few to find "
+           "both numbers.", WORDS[validate.FOLDS], f"{-gain[2]:.1f}", team_candidates())
     yield "How often does the usual {}% interval around a score contain the truth?", 95
     honest, without = ([covered(m, on) for on in DATA] for m in ("teams_one", "plain_one"))
     yield ("Around the honest score the interval holds {} to {} times in {}. Without a search it "
@@ -279,10 +291,10 @@ def results():
            "candidate in each fifth.",)
     for on in ("coins", "cancer"):
         assert abs(mean("random_bootstrap", "own", on) - mean("random", on=on)) < 1.5
-    said = mean("genetic_bootstrap", "own", "coins")
-    assert said - mean("genetic", on="coins") > 4
-    yield ("The bootstrap works well after a random search, but not after a genetic one: on coin "
-           "flips it still says {}%.", round(said))
+    said = [mean(f"genetic_{kind}", "own", "coins") for kind in ("bootstrap", "tibshirani")]
+    assert all(each - mean("genetic", on="coins") > 4 for each in said)
+    yield ("Here the bootstrap works well after a random search. After a genetic one neither "
+           "correction is enough: on coin flips they still say {}% and {}%.", *map(round, said))
 
 
 def without_the_price():
@@ -328,12 +340,13 @@ def choosing():
     assert all({"3", "17"} <= chosen for chosen in genetic)
     yield "and it found both numbers in all {} repeats.", len(genetic)
     yield from without_the_price()
+    assert verdicts("pair")["worse"] == verdicts("pair")["unclear"] == 0
+    yield 'On the hidden pair it said "better" in all {} repeats.', verdicts("pair")["better"]
     assert all(verdicts(on)["better"] == 0 for on in REAL)
-    yield ("It called the search better than the network without one in {} of {} repeats on the "
-           "hidden pair and in none on the real diagnoses and the digits.",
-           verdicts("pair")["better"], sum(verdicts("pair").values()))
-    level = float(re.search(r"if p >= ([\d.]+):", inspect.getsource(cli.report))[1])
-    wrong = verdicts("coins")
+    yield ('On the real diagnoses and the digits it never did: it said "worse" {} and {} times and '
+           '"not clearly better" in the others.', *(verdicts(on)["worse"] for on in REAL))
+    assert '"The search is not clearly better than' in source("src/honestsearch/cli.py")
+    level, wrong = tool_level(), verdicts("coins")
     allowed, seen = level * sum(wrong.values()), wrong["better"] + wrong["worse"]
     assert abs(seen - allowed) < 1.96 * (allowed * (1 - level)) ** 0.5  # "within chance"
     yield ('On coin flips it said "better" {} times and "worse" {} times by mistake. Its test, '
@@ -347,6 +360,15 @@ def use_and_notebook():
     classes = len(data.coins(np.random.default_rng(0)).class_names)
     yield ("a target column with {} classes, numbers everywhere else, and at least {} rows, {} of "
            "each class.", WORDS[classes], data.MIN_ROWS, data.MIN_PER_CLASS)
+    shown = re.search(r"right alone on (\d+) rows, wrong alone on (\d+); p = ([\d.]+)", README)
+    first, second = int(shown[1]), int(shown[2])
+    rows = np.arange(first + second)
+    chance = scores.sign_test(rows < first, rows >= first)[2]
+    assert f"{chance:.2g}" == shown[3]
+    yield ("The line with p compares the {} row by row: on {} rows only the search's networks were "
+           "right, on {} only the plain one. Chance alone gives a difference this large in {}% of "
+           "all cases. The tool wants less than {}% before it calls one of them better.",
+           WORDS[2], first, second, f"{100 * chance:.1f}", f"{100 * tool_level():.0f}")
     right, size = notebook()
     before, after = right["baseline"][42], right["searched_evolution"][42]
     others = [
@@ -374,11 +396,11 @@ def use_and_notebook():
     assert "def test_judges_scale_with_their_own_rows" in leaks
     yield ("so a little of every hidden fifth leaked to its team.",)
     yield ("and a test changes the hidden fifth and checks that its team does not notice.",)
-    most = max(r["networks"] for r in table("speed.csv"))
-    yield "## {} networks as one", f"{most:,}"
+    together = main.FULL.population * validate.FOLDS
+    yield "## {} networks as one", together
     yield "One search trains {} networks. One after the other,", f"{networks():,}"
-    yield ("So the networks of a generation stand side by side in one wide weight matrix (one for "
-           "each activation function) and are trained in one go,",)
+    yield ("So the {} networks of a generation stand side by side in one wide weight matrix (one "
+           "for each activation function) and are trained in one go,", together)
     assert "def test_together_equals_alone" in source("tests/test_networks.py")
     yield ("A test trains the same networks one at a time and compares the results.",)
 

@@ -83,6 +83,44 @@ def test_read_csv(tmp_path):
     assert classes == ("yes", "no") and y.sum() == 30
 
 
+def test_columns_can_be_left_out(tmp_path):
+    lines = table_text(header="a,label,b,patient").splitlines()
+    text = "\n".join([lines[0]] + [f"{line},P-{i}" for i, line in enumerate(lines[1:])])
+    path = write(tmp_path, text)
+    X, _, names, _ = data.read_csv(path, "label", ignore=["patient"])
+    assert names == ["a", "b"] and X.shape == (40, 2)
+    assert data.read_csv(path, "label", ignore=["patient", "a"])[2] == ["b"]
+    with pytest.raises(data.DataError, match="'patient': 40 values are not finite numbers"):
+        data.read_csv(path, "label")
+    with pytest.raises(data.DataError, match=r"no column 'id' \(columns: a, label, b, patient\)"):
+        data.read_csv(path, "label", ignore=["id"])
+
+
+def test_a_column_without_a_name_is_refused_for_fit_and_ignored_for_predict(tmp_path):
+    # What pandas writes by default: row numbers in a first column without a name.
+    lines = table_text().splitlines()
+    numbered = "\n".join(["," + lines[0]] + [f"{i},{line}" for i, line in enumerate(lines[1:])])
+    path = write(tmp_path, numbered)
+    with pytest.raises(data.DataError, match="column 1 has no name; delete it if it only counts"):
+        data.read_csv(path, "label")
+    assert data.read_features(path, ["b"]).shape == (40, 1)
+    # A comma at the end of every line makes one message, not one for each empty value.
+    path = write(tmp_path, "\n".join(line + "," for line in lines))
+    with pytest.raises(data.DataError) as error:
+        data.read_csv(path, "label")
+    assert "column 4 has no name" in str(error.value) and "missing" not in str(error.value)
+
+
+def test_line_numbers_count_empty_lines(tmp_path):
+    lines = table_text().splitlines()
+    lines[7] = lines[7].replace("6,", ",", 1)  # line 8 of the file
+    text = "\n".join([lines[0], "", "", *lines[1:]]) + "\n"  # now line 10
+    with pytest.raises(data.DataError, match=r"1 missing value \(first in line 10\)"):
+        data.read_csv(write(tmp_path, text), "label")
+    with pytest.raises(data.DataError, match=r"wrong number of values \(first: 10\)"):
+        data.read_csv(write(tmp_path, text.replace("\n,no,36", "\nno,36")), "label")
+
+
 def test_all_problems_are_reported_together(tmp_path):
     lines = table_text(20).splitlines()
     lines[2] = ",no,1"

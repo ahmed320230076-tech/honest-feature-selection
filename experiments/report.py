@@ -247,7 +247,10 @@ def patients_block(folder):
             row += [percent(reported), percent(honest), percent(truth)]
             groups.append(reported)
         rows.append(row)
-    note = f"\nMeans over {count_of(groups)}. The truth is that of the genetic search's network.\n"
+    note = (
+        f"\nMeans over {count_of(groups)}. The truth is that of the genetic search's network. The "
+        "honest score judges the network of one team.\n"
+    )
     return table(header, rows, words=0) + note
 
 

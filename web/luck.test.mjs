@@ -129,16 +129,18 @@ describe("the search", () => {
 
   test("the two best candidates so far stay possible parents", () => {
     const problem = L.makeProblem(coins(1), PATIENTS);
-    const real = L.makeRandom(1);
-    let random = real;
-    const search = L.createSearch(L.crossTable(problem.working, problem.fold, L.TEAMS), "genetic", () => random());
-    const first = range(L.BATCH).map(() => search.next());
-    first.sort((a, b) => b.fitness - a.fitness || a.order - b.order);
-    assert.ok(first[0].fitness > first[1].fitness && first[1].fitness > first[2].fitness, "a tie");
-    // From here on, only copies of the last possible parent. Two generations later it is still
-    // the second best: it was not among the candidates just judged.
-    random = () => 0.999;
-    for (let i = 0; i < 2 * L.BATCH; i++) assert.deepEqual(search.next().mask, first[1].mask);
+    const table = L.crossTable(problem.working, problem.fold, L.TEAMS);
+    // A first generation in which the second best came after the best, and without a tie.
+    const started = range(50).map((seed) => {
+      const run = { random: L.makeRandom(seed) };
+      run.search = L.createSearch(table, "genetic", () => run.random());
+      run.first = range(L.BATCH).map(() => run.search.next()).sort((a, b) => b.fitness - a.fitness);
+      return run;
+    });
+    const run = started.find(({ first: [a, b, c] }) => a.fitness > b.fitness && b.fitness > c.fitness && b.order > a.order);
+    // From here on every child is a copy of the last possible parent, the second best.
+    run.random = () => 0.999;
+    for (let i = 0; i < 2 * L.BATCH; i++) assert.deepEqual(run.search.next().mask, run.first[1].mask);
   });
 
   test("the interval of a score is Wilson's", () => {

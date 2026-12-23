@@ -11,14 +11,14 @@ the time.
 This project measures the luck, and its command line tool reports a score without it:
 
 1. **The search finds patterns in coin flips and sounds sure of them.** The usual 95% interval around
-   its score contained the truth in 2 of 100 repeats.
+   its score should contain the truth about 95 times in 100. It did so 2 times.
 2. **Five blind teams get the score right.** Each team searches without one fifth of the patients
-   and is then judged on them. All five together train as many networks as the one search. On
-   average, their score was less than 1 point away from the truth on each of four data sets. The
-   search's own score was up to 15 points too high.
-3. **My course notebook had been lucky.** Its search got 3 more of 114 patients right. On 100 other
-   random splits of the same patients, the same code got 1 fewer right on average. It got 3 or more
-   extra only once.
+   and is then judged on them. All five together train as many networks as the one search. Averaged
+   over 100 repeats, their score was less than 1 point away from the truth on each of four data
+   sets. The search's own score was up to 15 points too high.
+3. **My course notebook had been lucky.** Its final network got 3 more of 114 patients right than
+   the one without a search. On 100 other random splits of the same patients, the same code got 1
+   fewer right on average. It got 3 or more extra only once.
 4. **A search pays off when features only matter together.** Where the answer hangs on a pair of
    numbers, the search was right 95% of the time and a network without a search 54%. On the real
    diagnoses it was the other way round: 95.6% and 96.5%.
@@ -40,7 +40,7 @@ the best of 1,000 such scores, and nothing tells it how much of the best one is 
 
 Each team runs a search of its own and never sees its fifth of the patients, not even to scale the
 numbers. Only its winner is judged there. So no patient helps to choose the network that is judged
-on them, and the five fifths together give one score over all patients.
+on them. The five fifths together give one score over all patients, the honest score.
 
 A team tries 250 candidates instead of 1,000. That way the searches of the five teams train 5,000
 networks in all, exactly as many as the single search. For predictions, the five winners vote.
@@ -97,8 +97,10 @@ Means over 100 repeats. Differences are in percentage points; ± is half the wid
 
 "The truth" in this table is that of one team's network, because that is what the honest score
 judges. The five voting are better than one of them wherever there is something to find. They also
-beat the winner of the one search on the real diagnoses and the digits, by 1.0 and 1.4 points. On
-the hidden pair they lose 2.0 points: 250 candidates are sometimes too few to find both numbers.
+beat the winner of the one search on the real diagnoses and the digits, by 1.0 and 1.4 points. Part
+of that is the voting itself: against the five best of the one search, voting too, the lead is 0.7
+and 0.3 points. And on the real diagnoses, no search at all is just as good. On the hidden pair the
+five lose 2.0 points: 250 candidates are sometimes too few to find both numbers.
 
 How often does the usual 95% interval around a score contain the truth?
 
@@ -132,7 +134,7 @@ And the fewer patients you have, the easier it is to be lucky:
 | 200 | 63.5% | 52.3% | 50.8% | 98.9% | 96.3% | 95.9% |
 | 400 | 59.4% | 51.2% | 50.1% | 98.3% | 96.5% | 96.8% |
 
-Means over 30 repeats. The truth is that of the genetic search's network.
+Means over 30 repeats. The truth is that of the genetic search's network. The honest score judges the network of one team.
 <!-- /results -->
 
 ### Can the score be corrected afterwards?
@@ -152,10 +154,10 @@ and Tibshirani, compares the winner with the best candidate in each fifth.
 Means over 100 repeats.
 <!-- /results -->
 
-The bootstrap works well after a random search, but not after a genetic one: on coin flips it still
-says 56%. My explanation is that a genetic search breeds its candidates from the lucky ones before
-them. The luck is then built into the whole list of candidates, and drawing the patients again does
-not take it out.
+Here the bootstrap works well after a random search. After a genetic one neither correction is
+enough: on coin flips they still say 56% and 55%. My explanation is that a genetic search breeds its
+candidates from the lucky ones before them. The luck is then built into the whole list of
+candidates, and drawing the patients again does not take it out.
 
 ### When is a search worth it?
 
@@ -186,10 +188,10 @@ measurements instead of 7, and it is 0.3 points behind the network without a sea
 On the digits the gap goes from 0.8 points to 0.2, which is within chance. So it loses less, but it
 still does not win, and its own score is still 2.8 and 6.2 points too high.
 
-The tool can tell the cases apart. It called the search better than the network without one in 100
-of 100 repeats on the hidden pair and in none on the real diagnoses and the digits. On coin flips it
-said "better" 3 times and "worse" 4 times by mistake. Its test, at the 5% level, allows about 5 such
-mistakes, so 7 are within chance.
+The tool also compares the search with the plain network. On the hidden pair it said "better" in all
+100 repeats. On the real diagnoses and the digits it never did: it said "worse" 2 and 5 times and
+"not clearly better" in the others. On coin flips it said "better" 3 times and "worse" 4 times by
+mistake. Its test, at the 5% level, allows about 5 such mistakes, so 7 are within chance.
 
 ## Use it on your own data
 
@@ -203,7 +205,9 @@ honestsearch demo coins       # or cancer, digits, pair
 ```
 
 The file needs a line of column names, a target column with two classes, numbers everywhere else,
-and at least 30 rows, 10 of each class. This is what `honestsearch demo coins` prints:
+and at least 30 rows, 10 of each class. Leave out a patient number with `--ignore COLUMN`: in a file
+sorted by diagnosis it gives the answer away, and no score can notice that. This is what
+`honestsearch demo coins` prints:
 
 ```
 150 rows, 30 features, target class = heads (88 rows)
@@ -222,6 +226,10 @@ The interval reaches down to the share of the larger class: there may be nothing
 
 On 419 new rows the five winners, voting, are right on 52.0%.
 ```
+
+The line with p compares the two row by row: on 30 rows only the search's networks were right, on 16
+only the plain one. Chance alone gives a difference this large in 5.4% of all cases. The tool wants
+less than 5% before it calls one of them better.
 
 ## What changed from my notebook
 
@@ -266,11 +274,11 @@ Digits, odd or even. Medians over 5 to 10 seeds.
   check found it. Now every team scales with its own patients, and a test changes the hidden fifth
   and checks that its team does not notice.
 
-## 1,000 networks as one
+## 200 networks as one
 
 One search trains 5,000 networks. One after the other, Python would spend much of the time between
-the calculations. So the networks of a generation stand side by side in one wide weight matrix (one
-for each activation function) and are trained in one go, each on its own features and its own
+the calculations. So the 200 networks of a generation stand side by side in one wide weight matrix
+(one for each activation function) and are trained in one go, each on its own features and its own
 patients:
 
 <!-- results:speed -->

@@ -9,10 +9,10 @@ description = "Feature and setting search for a small neural network, with an ho
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-dependencies = ["numpy>=1.25", "scikit-learn", "matplotlib"]
+dependencies = ["numpy>=1.25", "scikit-learn"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff"]
+dev = ["pytest", "ruff", "matplotlib"]
 
 [project.scripts]
 honestsearch = "honestsearch.cli:main"
