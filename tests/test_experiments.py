@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy import stats
 
 import choose
 import main
@@ -132,10 +133,12 @@ def test_setup_keeps_the_entries_of_other_experiments_and_floats_have_6_decimals
     assert setup["main"]["seconds"] == 1.0 and setup["speed"]["seconds"] == 2.0
     values = (np.float64(1 / 3), 1.0, 7, None, "a b")
     assert [run.cell(v) for v in values] == ["0.333333", "1.000000", "7", "", "a b"]
-    assert [run.cell(v) for v in (0.0, -0.25, 5.96e-10)] == [
+    assert [run.cell(v) for v in (0.0, -0.25, 2e-4, 5.96e-5, -5.96e-10)] == [
         "0.000000",
         "-0.250000",
-        "5.960000e-10",
+        "0.000200",
+        "5.960000e-05",
+        "-5.960000e-10",
     ]
 
 
@@ -421,6 +424,8 @@ def test_ranking_and_forward_selection_find_what_matters(table):
     X, y, folds, _ = table  # features 0 and 3 decide
     assert set(np.argsort(-choose.t_values(X, y))[:2]) == {0, 3}
     assert choose.t_values(np.ones((60, 1)), y)[0] == 0
+    welch = stats.ttest_ind(X[y > 0.5], X[y < 0.5], equal_var=False).statistic
+    np.testing.assert_allclose(choose.t_values(X, y), np.abs(welch))
     batches = minibatches(folds, 100, np.random.default_rng(0))  # the plain network's epochs
     chosen, tried = choose.forward_selection(X, y, 2, folds, batches, 0)
     assert set(chosen) == {0, 3} and tried == 6 + 5

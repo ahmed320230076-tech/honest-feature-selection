@@ -108,6 +108,47 @@ describe("the search", () => {
     assert.equal(L.tournament(pool, () => draws.shift()), pool[1]);
   });
 
+  test("a tournament has three players, and the fittest wins", () => {
+    const pool = [1, 2, 3].map((fitness) => ({ order: fitness, fitness }));
+    for (const draws of [[0, 0.4, 0.9], [0.4, 0.9, 0], [0.9, 0, 0.4]]) {
+      assert.equal(L.tournament(pool, () => draws.shift()), pool[2]);
+      assert.equal(draws.length, 0);
+    }
+  });
+
+  test("four of five children mix both parents, and one measurement in twenty is flipped", () => {
+    const mother = new Uint8Array(L.FEATURES).fill(1);
+    const father = new Uint8Array(L.FEATURES);
+    const random = L.makeRandom(1);
+    const kept = range(4000).map(() => L.breed(mother, father, random).reduce((sum, bit) => sum + bit, 0));
+    const pure = kept.filter((ones) => ones >= 23); // a mixed child keeps about 15 of the 30
+    assert.ok(Math.abs(pure.length / kept.length - 0.2) < 0.03, `${pure.length} of ${kept.length}`);
+    const flipped = 1 - average(pure) / L.FEATURES;
+    assert.ok(Math.abs(flipped - 0.05) < 0.007, `${flipped} flipped`);
+  });
+
+  test("the two best candidates so far stay possible parents", () => {
+    const problem = L.makeProblem(coins(1), PATIENTS);
+    const real = L.makeRandom(1);
+    let random = real;
+    const search = L.createSearch(L.crossTable(problem.working, problem.fold, L.TEAMS), "genetic", () => random());
+    const first = range(L.BATCH).map(() => search.next());
+    first.sort((a, b) => b.fitness - a.fitness || a.order - b.order);
+    assert.ok(first[0].fitness > first[1].fitness && first[1].fitness > first[2].fitness, "a tie");
+    // From here on, only copies of the last possible parent. Two generations later it is still
+    // the second best: it was not among the candidates just judged.
+    random = () => 0.999;
+    for (let i = 0; i < 2 * L.BATCH; i++) assert.deepEqual(search.next().mask, first[1].mask);
+  });
+
+  test("the interval of a score is Wilson's", () => {
+    // Numbers from SciPy: binomtest(81, 150).proportion_ci(method="wilson"), and so on.
+    close(L.wilson(81, 150), [0.460238, 0.617764], "81 of 150");
+    close(L.wilson(7, 40), [0.087454, 0.3195], "7 of 40");
+    close(L.wilson(150, 150), [0.97503, 1], "all right");
+    close([L.spread([1, 2, 3, 4])], [Math.sqrt(1.25)], "spread");
+  });
+
   test("every candidate uses at least one measurement", () => {
     const table = L.crossTable(L.coinPatients(20, L.makeRandom(1)), L.stratifiedFolds(new Uint8Array(20), 5, L.makeRandom(2)), 5);
     const search = L.createSearch(table, "random", L.makeRandom(3));

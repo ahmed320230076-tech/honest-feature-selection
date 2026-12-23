@@ -47,7 +47,8 @@ def main_rows():
                 inside = {"genetic": repeat < i, "teams_one": repeat < 3 - i}
                 inside |= {"plain": repeat < 1, "plain_one": i != 1}
                 inside = inside.get(method, False)
-                low, high = (truth - 0.001, truth + 0.001) if inside else (0.0, 0.0)
+                # The truth is the upper end itself: that counts, too.
+                low, high = (truth - 0.001, truth) if inside else (0.0, 0.0)
                 features = 30 if method.startswith("plain") else 10
                 rows.append((data, repeat, method, 0, features, own, low, high, truth))
     return rows
