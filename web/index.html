@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Luck machine</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Luck machine</h1>
+      <p id="lead">This program looks for patterns in coin flips. There are none. Watch what it reports.</p>
+    </header>
+
+    <div class="controls">
+      <label for="data">Data
+        <select id="data">
+          <option value="coins">Coin flips</option>
+          <option value="real">Real patients</option>
+        </select>
+      </label>
+      <label for="patients">Patients to learn from
+        <select id="patients">
+          <option value="50">50</option>
+          <option value="150">150</option>
+          <option value="400">400</option>
+        </select>
+      </label>
+      <label for="search">Search
+        <select id="search">
+          <option value="genetic">Genetic</option>
+          <option value="random">Random</option>
+        </select>
+      </label>
+      <button type="button" id="start" class="main-button">Start</button>
+      <button type="button" id="again">New coins</button>
+    </div>
+    <p class="small"><span id="about-data"></span> <span id="seed"></span></p>
+
+    <section class="numbers" aria-label="Scores">
+      <div class="number reported">
+        <h2><span class="key" aria-hidden="true"></span>The search reports</h2>
+        <p class="value" id="reported">–</p>
+        <p class="small" id="reported-range"></p>
+      </div>
+      <div class="number teams">
+        <h2><span class="key" aria-hidden="true"></span>Five blind teams say</h2>
+        <p class="value" id="honest">–</p>
+        <p class="small" id="honest-range"></p>
+      </div>
+      <div class="number truth">
+        <h2><span class="key" aria-hidden="true"></span>The truth</h2>
+        <p class="value" id="truth">–</p>
+        <p class="small" id="truth-range"></p>
+      </div>
+    </section>
+
+    <figure>
+      <figcaption>
+        <h2>Accuracy against the number of candidates tried</h2>
+        <p class="small" id="counter"></p>
+      </figcaption>
+      <ul class="legend">
+        <li class="reported"><span class="key" aria-hidden="true"></span>reported</li>
+        <li class="teams"><span class="key" aria-hidden="true"></span>five teams</li>
+        <li class="truth"><span class="key" aria-hidden="true"></span>truth</li>
+        <li class="reference"><span class="key" aria-hidden="true"></span><span id="reference-name">guessing 50%</span></li>
+      </ul>
+      <div id="chart" tabindex="0" role="group"
+           aria-label="Chart of the three scores. Left and right arrow keys read the values."></div>
+      <div id="tooltip" hidden></div>
+    </figure>
+
+    <p id="final" aria-live="polite"></p>
+    <p class="small" id="final-range"></p>
+
+    <section class="many" aria-labelledby="many-title">
+      <h2 id="many-title">Was that only this set of coins?</h2>
+      <p class="small" id="many-about"></p>
+      <div class="many-controls">
+        <button type="button" id="many-start">Try 20 more</button>
+        <span class="small" id="many-count"></span>
+      </div>
+      <p id="many-sentence" aria-live="polite"></p>
+      <div id="strip" hidden></div>
+      <details id="many-details" hidden>
+        <summary>The numbers of the 20 runs</summary>
+        <div class="table-box">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Seed</th>
+                <th scope="col">Reported</th>
+                <th scope="col">Five teams</th>
+                <th scope="col">Truth</th>
+              </tr>
+            </thead>
+            <tbody id="many-rows"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section>
+      <h2>The 30 measurements</h2>
+      <p class="small">A marked tile is used by the winner of the search. The dots say how many of the five teams chose that measurement.</p>
+      <ul id="tiles"></ul>
+      <p>If the teams do not agree on a measurement, the choice depends on which patients a search happened to see: do not read a meaning into it.</p>
+      <p class="small" id="vote"></p>
+    </section>
+
+    <section class="words">
+      <h2>What you see</h2>
+      <p>A candidate is a set of measurements. Each chosen measurement votes on every patient, and the search keeps the set that is right most often. The reported score is that winner's score on the patients it was chosen on. The truth is how often the same winner is right on patients the search never used. With coin flips there is nothing to find, so the truth stays near 50% while the reported score climbs. The five teams' score is honest but not exact: it comes from no more patients than you chose, so luck moves it up and down, but a longer search does not push it up.</p>
+      <h2>Why it happens</h2>
+      <p>Every candidate is a guesser, and the best of many guessers looks good. By luck some fit the patients at hand better than others, and the search keeps the luckiest. The usual 95% interval around the reported score does not protect you: it is made for one guesser named before looking, so with coin flips it usually does not even contain the truth.</p>
+      <h2>What to do about it</h2>
+      <p>Use teams. Cut the patients into five folds. Each team searches in four folds, and its winner is judged on the fold it never saw. Each team tries one fifth of the candidates, so the five teams work with just as many candidates in all as the one search. The result says what such a search is worth on new patients. It does not improve the single winner.</p>
+    </section>
+
+    <details>
+      <summary>The numbers in the chart</summary>
+      <div class="table-box">
+        <table>
+          <caption class="small" id="table-caption"></caption>
+          <thead>
+            <tr>
+              <th scope="col">Candidates</th>
+              <th scope="col">Reported</th>
+              <th scope="col">Five teams</th>
+              <th scope="col">Truth</th>
+              <th scope="col">Teams vote</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </details>
+
+    <footer class="small">
+      <p>Real patients: Breast Cancer Wisconsin (Diagnostic) by Wolberg, Mangasarian, Street and Street, UCI Machine Learning Repository, licence CC BY 4.0. The model is diagonal linear discriminant analysis, computed on your computer. Nothing is loaded from the network.</p>
+    </footer>
+  </main>
+
+  <noscript><p>This page needs JavaScript. It runs on your computer and loads nothing from the network.</p></noscript>
+  <script src="patients.js"></script>
+  <script src="luck.js"></script>
+  <script src="page.js"></script>
+</body>
+</html>

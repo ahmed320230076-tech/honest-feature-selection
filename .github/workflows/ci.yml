@@ -25,3 +25,19 @@ jobs:
       - run: ruff check
       - run: ruff format --check
       - run: pytest
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scikit-learn
+      # The page's data and the expected answers of its tests come from this script.
+      - run: python web/make_files.py --check
+      # The second file drives the page in a real browser.
+      - run: node --test web/luck.test.mjs web/page.test.mjs
