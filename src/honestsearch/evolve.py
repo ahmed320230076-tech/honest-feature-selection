@@ -4,6 +4,9 @@ Both return the training loss against the work done. Work 1 = all training rows 
 network, forwards or backwards. An epoch of gradient descent goes through forwards and backwards:
 work 2. A generation of 60 networks, each only judged forwards: work 60. Measuring the loss for
 the curve is not counted.
+
+To see the weights along the way, pass watch(work, W, b, v, c). It is called at every point of the
+curve with the weights whose loss is noted there. Use or copy them at once: training goes on.
 """
 
 from dataclasses import dataclass
@@ -43,13 +46,17 @@ def population_loss(X, y, population, units, activation="relu"):
     return np.mean(np.logaddexp(0, s) - y * s, axis=1)
 
 
-def gradient_descent(X, y, units, epochs, rate=0.05, batch=32, activation="relu", seed=0):
+def gradient_descent(
+    X, y, units, epochs, rate=0.05, batch=32, activation="relu", seed=0, watch=None
+):
     """Minibatch gradient descent. The curve starts at work 0."""
     rng = np.random.default_rng(seed)
     weights = _start(X.shape[1], units, rng)
     W, b, v, c = _unpack(weights, X.shape[1], units)
     losses = [log_loss(X, y, W, b, v, c, activation)]
-    for _ in range(epochs):
+    if watch:
+        watch(0, W, b, v, c)
+    for epoch in range(1, epochs + 1):
         order = rng.permutation(len(y))
         for i in range(0, len(y), batch):
             rows = order[i : i + batch]
@@ -59,6 +66,8 @@ def gradient_descent(X, y, units, epochs, rate=0.05, batch=32, activation="relu"
             v -= rate * grad_v
             c -= rate * grad_c
         losses.append(log_loss(X, y, W, b, v, c, activation))
+        if watch:
+            watch(2 * epoch, W, b, v, c)
     return Curve(2 * np.arange(epochs + 1), np.array(losses))
 
 
@@ -76,6 +85,7 @@ def evolution(
     decay=0.99,
     activation="relu",
     seed=0,
+    watch=None,
 ):
     """The notebook's genetic algorithm on the weights; the curve follows the best network."""
     rng = np.random.default_rng(seed)
@@ -85,11 +95,13 @@ def evolution(
     members[0] = first
     children = population - elite
     losses = []
-    for _ in range(generations):
+    for generation in range(1, generations + 1):
         loss = population_loss(X, y, members, units, activation)
         order = np.argsort(loss, kind="stable")
         members = members[order]  # best first
         losses.append(loss[order[0]])
+        if watch:
+            watch(population * generation, *_unpack(members[0], X.shape[1], units))
 
         # The smallest of a few random places is the winner of a tournament.
         mothers, fathers = rng.integers(population, size=(2, children, tournament)).min(axis=2)

@@ -29,6 +29,21 @@ def test_work_and_learning(table):
     assert np.all(np.diff(evolved.loss) <= 1e-12)
 
 
+def test_the_loss_of_the_weights_shown_is_the_loss_in_the_curve(table):
+    X, y, _, _ = table
+    seen = []
+
+    def watch(work, W, b, v, c):
+        seen.append((work, log_loss(X, y, W, b, v, c, "tanh")))
+
+    for train in (evolve.gradient_descent, evolve.evolution):
+        seen.clear()
+        curve = train(X, y, 4, 12, activation="tanh", watch=watch)
+        works, losses = zip(*seen)
+        np.testing.assert_array_equal(works, curve.work)
+        np.testing.assert_allclose(losses, curve.loss)
+
+
 def test_evolution_starts_with_the_network_of_gradient_descent(table):
     X, y, _, _ = table
     descent = evolve.gradient_descent(X, y, units=8, epochs=0, seed=3)
