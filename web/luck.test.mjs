@@ -220,6 +220,17 @@ describe("what the page shows", () => {
     assert.equal(L.manyRuns(settings, PATIENTS).candidates, 10000);
   });
 
+  test("the animation in the README shows the first run of the page", () => {
+    const text = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
+    const caption = /coin flips reports (\d+)% while the truth stays at (\d+)%\]\(web\/demo\.gif\)/;
+    const shown = text("../README.md").match(caption).slice(1).map(Number);
+    const seed = Number(text("./page.js").match(/DEFAULTS = \{ seed: (\d+)/)[1]);
+    const run = runOf(coins(seed));
+    run.advance(L.END);
+    const { reported, truth } = run.mainScores();
+    assert.deepEqual([reported, truth].map((share) => Math.round(100 * share)), shown);
+  });
+
   test("seeds go on after the largest one, and means are means", () => {
     assert.equal(L.nextSeed(10), 11);
     assert.equal(L.nextSeed(2 ** 32 - 1), 1);

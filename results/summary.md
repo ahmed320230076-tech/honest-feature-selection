@@ -28,12 +28,12 @@ Means over 100 repeats. Differences are in percentage points; ± is half the wid
 
 | Data | The search's own score | The score without a search | The honest score |
 | --- | --: | --: | --: |
-| Real diagnoses | 42 of 100 | 80 of 100 | 95 of 100 |
-| Coin flips | 2 of 100 | 89 of 100 | 90 of 100 |
-| Digits, odd or even | 19 of 100 | 85 of 100 | 97 of 100 |
-| Hidden pair | 76 of 100 | 88 of 100 | 94 of 100 |
+| Real diagnoses | 42 of 100 | 88 of 100 | 95 of 100 |
+| Coin flips | 2 of 100 | 91 of 100 | 90 of 100 |
+| Digits, odd or even | 19 of 100 | 92 of 100 | 97 of 100 |
+| Hidden pair | 76 of 100 | 89 of 100 | 94 of 100 |
 
-The truth of the search's winner, of the network without a search and of one team's network.
+The truth is that of the search's winner. For the other two scores it is that of a network which learned from four fifths of the rows, as the scored ones did.
 
 ## Corrections
 
@@ -238,12 +238,12 @@ Differences in truth, in percentage points, paired repeat by repeat.
 
 ## How often the 95% interval contains the truth
 
-| Data | Genetic search | Random search | Without a search | Honest score |
-| --- | --: | --: | --: | --: |
-| Real diagnoses | 42 of 100 | 64 of 100 | 80 of 100 | 95 of 100 |
-| Coin flips | 2 of 100 | 22 of 100 | 89 of 100 | 90 of 100 |
-| Digits, odd or even | 19 of 100 | 62 of 100 | 85 of 100 | 97 of 100 |
-| Hidden pair | 76 of 100 | 74 of 100 | 88 of 100 | 94 of 100 |
+| Data | Genetic search | Random search | Without a search | Without a search, one of five | Honest score |
+| --- | --: | --: | --: | --: | --: |
+| Real diagnoses | 42 of 100 | 64 of 100 | 80 of 100 | 88 of 100 | 95 of 100 |
+| Coin flips | 2 of 100 | 22 of 100 | 89 of 100 | 91 of 100 | 90 of 100 |
+| Digits, odd or even | 19 of 100 | 62 of 100 | 85 of 100 | 92 of 100 | 97 of 100 |
+| Hidden pair | 76 of 100 | 74 of 100 | 88 of 100 | 89 of 100 | 94 of 100 |
 
 ## The typical error of a score
 
@@ -269,6 +269,19 @@ How often the command line tool would call the search better, worse or unclear.
 | Coin flips | 3 | 4 | 93 | 100 |
 | Digits, odd or even | 0 | 5 | 95 | 100 |
 | Hidden pair | 100 | 0 | 0 | 100 |
+
+## The search without the penalty for features
+
+Does the genetic search lose only because every feature costs it 0.2 points?
+
+| Data | Penalty | Features | Reported | The truth | Truth minus no search |
+| --- | --- | --: | --: | --: | --: |
+| Real diagnoses | Yes | 7.4 | 99.0% | 95.6% | -0.9 ±0.2 |
+| Real diagnoses | No | 17.1 | 99.1% | 96.2% | -0.3 ±0.2 |
+| Digits, odd or even | Yes | 25.6 | 96.8% | 90.3% | -0.8 ±0.4 |
+| Digits, odd or even | No | 36.3 | 97.0% | 90.8% | -0.2 ±0.4 |
+
+Means over 100 repeats. Differences are in percentage points; ± is half the width of the 95% interval.
 
 ## Which features are chosen on the hidden pair
 

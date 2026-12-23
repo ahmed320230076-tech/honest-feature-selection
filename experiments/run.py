@@ -25,7 +25,7 @@ for variable in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 
 PROJECT = Path(__file__).resolve().parent.parent
 # speed is last: it measures time, so nothing may run beside it.
-EXPERIMENTS = ("main", "patients", "notebook", "choose", "weights", "speed")
+EXPERIMENTS = ("main", "penalty", "patients", "notebook", "choose", "weights", "speed")
 
 
 class JobFailed(Exception):

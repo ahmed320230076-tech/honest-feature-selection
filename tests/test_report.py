@@ -43,8 +43,9 @@ def main_rows():
                     continue  # the full budget is not run in every repeat
                 own, truth = (own + i) / 100, (truth + i) / 100
                 # How often the interval contains the truth: genetic i of 3, honest score 3 - i,
-                # without a search always, except on coin flips.
-                inside = {"genetic": repeat < i, "teams_one": repeat < 3 - i, "plain": i != 1}
+                # without a search once, and one of those five always, except on coin flips.
+                inside = {"genetic": repeat < i, "teams_one": repeat < 3 - i}
+                inside |= {"plain": repeat < 1, "plain_one": i != 1}
                 inside = inside.get(method, False)
                 low, high = (truth - 0.001, truth + 0.001) if inside else (0.0, 0.0)
                 features = 30 if method.startswith("plain") else 10
@@ -145,6 +146,13 @@ def results(tmp_path):
                 for data in DATA
                 for r, word in enumerate(["better", "unclear", "unclear"])
             ],
+        },
+        "penalty": {
+            "penalty.csv": [
+                (data, repeat, 20 + repeat, 0.95, truth)
+                for data, truths in (("cancer", (0.71, 0.70, 0.75)), ("digits", (0.6, 0.6, 0.6)))
+                for repeat, truth in enumerate(truths)
+            ]
         },
         "choose": {"choose.csv": choose_rows()},
         "patients": {"patients.csv": patient_rows()},
@@ -267,8 +275,8 @@ def test_summary_has_the_comparisons_and_the_rest(results):
         ["Real diagnoses", "Genetic search minus: without a search", "-1.0 ±23.7", "3"],
         ["Real diagnoses", "Genetic search minus: random search", "+19.0 ±22.4", "3"],
         ["Real diagnoses", "Honest score minus the truth of one team", "-1.0 ±2.5", "3"],
-        # How often the interval contains the truth, for four ways.
-        ["Real diagnoses", "0 of 3", "0 of 3", "3 of 3", "3 of 3"],
+        # How often the interval contains the truth, for five ways.
+        ["Real diagnoses", "0 of 3", "0 of 3", "1 of 3", "3 of 3", "3 of 3"],
         # The typical error is a distance: no sign.
         ["Honest score", "1.0 ±2.5", "1.0 ±2.5", "1.0 ±2.5", "1.0 ±2.5"],
         ["Genetic search, bootstrap", "4.0 ±0.0", "4.0 ±0.0", "4.0 ±0.0", "4.0 ±0.0"],
@@ -335,6 +343,16 @@ def test_a_changed_value_changes_the_table_and_is_noticed(results, readme, capsy
     assert "README block speed" in message and "summary.md" in message
     assert "README block search" not in message
     assert block(results, "speed")[0] == ["1", "10.00", "2.00", "5.0"]
+
+
+def test_the_search_without_the_penalty(results):
+    # Truth minus no search on cancer: with the penalty 9, -10 and -2, without it 1, -1 and 3.
+    assert cells(report.without_penalty(results)) == [
+        ["Real diagnoses", "Yes", "10.0", "80.0%", "70.0%", "-1.0 ±23.7"],
+        ["Real diagnoses", "No", "21.0", "95.0%", "72.0%", "+1.0 ±5.0"],
+        ["Digits, odd or even", "Yes", "10.0", "82.0%", "72.0%", "-1.0 ±23.7"],
+        ["Digits, odd or even", "No", "21.0", "95.0%", "60.0%", "-13.0 ±2.5"],
+    ]
 
 
 def test_swapped_columns_are_noticed(results, readme, capsys):

@@ -15,17 +15,18 @@ import choose
 import main
 import notebook
 import patients
+import penalty
 import run
 import speed
 import weights
 from honestsearch import data, evolve
 from honestsearch.networks import Candidates, log_loss, sigmoid, train
 from honestsearch.scores import bootstrap_corrected, teams, tibshirani_corrected, wilson_interval
-from honestsearch.search import Trace, genetic_search, no_search, random_search
+from honestsearch.search import PENALTY, Trace, genetic_search, no_search, random_search
 from honestsearch.validate import cross_validate, minibatches, stratified_folds
 
 PROJECT = Path(__file__).resolve().parent.parent
-MODULES = (main, patients, notebook, choose, weights, speed)
+MODULES = (main, penalty, patients, notebook, choose, weights, speed)
 # 20 candidates in a search, 1 generation of 5 in a team: 100 networks each. Teams with the
 # full budget: 20 candidates each. Only the first repeat gets them.
 TINY = main.Size(2, 2, 10, 1, 5, 1)
@@ -33,7 +34,7 @@ TINY = main.Size(2, 2, 10, 1, 5, 1)
 
 @pytest.fixture
 def tiny(monkeypatch):
-    for module in (main, patients, choose):
+    for module in (main, penalty, patients, choose):
         monkeypatch.setattr(module, "QUICK", TINY)
         monkeypatch.setattr(module, "FULL", None)  # a quick job must never use the full size
 
@@ -55,8 +56,8 @@ def by_method(rows):
 
 
 def test_the_sizes_of_the_full_and_of_the_quick_run():
-    assert [len(m.jobs(False)) for m in MODULES] == [400, 60, 101, 90, 20, 5]
-    assert [len(m.jobs(True)) for m in MODULES] == [8, 4, 2, 6, 4, 2]
+    assert [len(m.jobs(False)) for m in MODULES] == [400, 200, 60, 101, 90, 20, 5]
+    assert [len(m.jobs(True)) for m in MODULES] == [8, 4, 4, 2, 6, 4, 2]
     for size in (main.FULL, main.QUICK):
         search = size.generations * size.population * 5  # networks: candidates x folds
         assert 5 * size.team_generations * size.team_population * 4 == search
@@ -80,6 +81,7 @@ def test_quick_gives_the_same_files_with_1_and_2_processes(tmp_path, monkeypatch
     # each is a real --quick job.
     some = {
         main: [("coins", 1)],
+        penalty: [("cancer", 1)],
         patients: [("coins", 0)],
         notebook: [("cancer", 42)],
         choose: [("cancer", 0)],
@@ -89,7 +91,7 @@ def test_quick_gives_the_same_files_with_1_and_2_processes(tmp_path, monkeypatch
     for module, jobs in some.items():
         monkeypatch.setattr(module, "jobs", lambda quick, jobs=jobs: jobs)
     # In this process (the run with 1) a job that loses --quick now fails at once.
-    for module in (main, patients, choose, weights):
+    for module in (main, penalty, patients, choose, weights):
         monkeypatch.setattr(module, "FULL", None)
     for processes in (1, 2):
         out = tmp_path / str(processes)
@@ -226,7 +228,11 @@ def test_truth_comes_from_the_new_rows_only(tiny, monkeypatch):
 
 def test_truth_of_the_other_experiments_comes_from_the_new_rows_only(tiny, monkeypatch):
     monkeypatch.setattr(patients, "ROWS", (50,))
-    jobs = ((patients, "coins", "patients.csv"), (choose, "cancer", "choose.csv"))
+    jobs = (
+        (penalty, "digits", "penalty.csv"),
+        (patients, "coins", "patients.csv"),
+        (choose, "cancer", "choose.csv"),
+    )
     before = [module.run(name, 0, True)[file] for module, name, file in jobs]
     for module, _, _ in jobs:
 
@@ -348,6 +354,22 @@ def test_top_five_are_five_different_candidates():
 # The other experiments.
 
 
+def test_only_the_penalty_differs_from_the_main_experiment(tiny, results, monkeypatch):
+    row = by_method(results[1])["genetic"]
+    same = penalty.run("digits", 1, True, penalty=PENALTY)["penalty.csv"]
+    assert same == [("digits", 1, row["features"], row["own"], row["truth"])]
+
+    asked, real_search = [], penalty.genetic_search
+
+    def noted_search(*arguments, **options):
+        asked.append(options["penalty"])
+        return real_search(*arguments, **options)
+
+    monkeypatch.setattr(penalty, "genetic_search", noted_search)
+    penalty.run("digits", 1, True)
+    assert asked == [0]
+
+
 def test_patients_rows(tiny):
     rows = patients.run("cancer", 0, True)["patients.csv"]
     assert [row[1] for row in rows] == [50] * 4 + [100] * 4 + [200] * 4 + [400] * 4
@@ -402,6 +424,15 @@ def test_ranking_and_forward_selection_find_what_matters(table):
     batches = minibatches(folds, 100, np.random.default_rng(0))  # the plain network's epochs
     chosen, tried = choose.forward_selection(X, y, 2, folds, batches, 0)
     assert set(chosen) == {0, 3} and tried == 6 + 5
+
+
+def test_forward_selection_wants_most_right_answers_then_the_least_loss(monkeypatch):
+    y = np.array([0.0, 1, 1, 0])
+    # Right answers: 2, 3 and 3. The first is the surest, the third is surer than the second.
+    probability = np.array([[0.51, 0.4, 0.2], [0.49, 0.6, 0.8], [0.99, 0.6, 0.8], [0.01, 0.6, 0.6]])
+    monkeypatch.setattr(choose, "cross_validate", lambda *arguments: probability)
+    chosen, tried = choose.forward_selection(np.zeros((4, 3)), y, 1, None, None, 0)
+    assert chosen == [2] and tried == 3
 
 
 def test_weights_are_noted_at_the_work_and_with_the_network_of_the_curve(monkeypatch):

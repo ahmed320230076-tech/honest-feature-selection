@@ -170,15 +170,17 @@ def covered(main, data, method):
 
 
 def coverage_block(folder):
+    """Like with like: the networks that were scored learned from four fifths of the rows, so for
+    the last two columns the truth is that of such networks. For the search it is its winner's."""
     main = read(folder, "main.csv")
     rows = [
-        [name, *(covered(main, data, method) for method in ("genetic", "plain", "teams_one"))]
+        [name, *(covered(main, data, method) for method in ("genetic", "plain_one", "teams_one"))]
         for data, name in DATA_NAMES.items()
     ]
     header = ["Data", "The search's own score", "The score without a search", "The honest score"]
     note = (
-        "\nThe truth of the search's winner, of the network without a search and of one team's "
-        "network.\n"
+        "\nThe truth is that of the search's winner. For the other two scores it is that of a "
+        "network which learned from four fifths of the rows, as the scored ones did.\n"
     )
     return table(header, rows) + note
 
@@ -420,12 +422,13 @@ def comparisons(folder):
 
 def all_coverage(folder):
     main = read(folder, "main.csv")
-    methods = ("genetic", "random", "plain", "teams_one")
+    methods = ("genetic", "random", "plain", "plain_one", "teams_one")
     rows = [
         [name, *(covered(main, data, method) for method in methods)]
         for data, name in DATA_NAMES.items()
     ]
-    header = ["Data", "Genetic search", "Random search", "Without a search", "Honest score"]
+    header = ["Data", "Genetic search", "Random search", "Without a search",
+              "Without a search, one of five", "Honest score"]  # fmt: skip
     return table(header, rows)
 
 
@@ -460,6 +463,25 @@ def verdicts(folder):
         rows.append([name, *(words.count(w) for w in ("better", "worse", "unclear")), len(words)])
     note = "How often the command line tool would call the search better, worse or unclear.\n\n"
     return note + table(["Data", "Better", "Worse", "Unclear", "Repeats"], rows)
+
+
+def without_penalty(folder):
+    """The search with and without 0.2 points off for each feature, on the same rows."""
+    main, free = read(folder, "main.csv"), read(folder, "penalty.csv")
+    rows, groups = [], []
+    for data in dict.fromkeys(r["data"] for r in free):
+        plain = pick(main, "truth", data=data, method="plain")
+        for label, file, where in (("Yes", main, {"method": "genetic"}), ("No", free, {})):
+            features = pick(file, "features", data=data, **where)
+            own = pick(file, "own", data=data, **where)
+            truth = pick(file, "truth", data=data, **where)
+            chosen = f"{np.mean(list(features.values())):.1f}"
+            rows.append([DATA_NAMES[data], label, chosen, percent(own), percent(truth),
+                         points(paired(truth, plain))])  # fmt: skip
+            groups.append(truth)
+    note = "Does the genetic search lose only because every feature costs it 0.2 points?\n\n"
+    header = ["Data", "Penalty", "Features", "Reported", "The truth", "Truth minus no search"]
+    return note + table(header, rows, words=2) + means_over(groups)
 
 
 def hidden_pair(folder):
@@ -505,6 +527,7 @@ EXTRA = {
     "How often the 95% interval contains the truth": all_coverage,
     "The typical error of a score": typical_errors,
     "What the command line tool would say": verdicts,
+    "The search without the penalty for features": without_penalty,
     "Which features are chosen on the hidden pair": hidden_pair,
     "Along the search": along_the_way,
 }

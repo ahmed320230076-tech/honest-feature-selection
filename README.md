@@ -4,8 +4,9 @@ Let a program try 1,000 small neural networks, each with its own features and se
 one with the best score. That score is too good: the best of 1,000 tries was also a lucky one.
 
 How lucky? I gave the search the measurements of 150 patients, but coin flips in place of their
-diagnoses, so there was nothing to find. It still reported a network that is right 66% of the time.
-On patients it had not seen, that network was right 50% of the time.
+diagnoses, so there was nothing to find. I did this 100 times. On average, the search still reported
+a network that is right 66% of the time. On patients it had not seen, that network was right 50% of
+the time.
 
 This project measures the luck, and its command line tool reports a score without it:
 
@@ -104,15 +105,16 @@ How often does the usual 95% interval around a score contain the truth?
 <!-- results:coverage -->
 | Data | The search's own score | The score without a search | The honest score |
 | --- | --: | --: | --: |
-| Real diagnoses | 42 of 100 | 80 of 100 | 95 of 100 |
-| Coin flips | 2 of 100 | 89 of 100 | 90 of 100 |
-| Digits, odd or even | 19 of 100 | 85 of 100 | 97 of 100 |
-| Hidden pair | 76 of 100 | 88 of 100 | 94 of 100 |
+| Real diagnoses | 42 of 100 | 88 of 100 | 95 of 100 |
+| Coin flips | 2 of 100 | 91 of 100 | 90 of 100 |
+| Digits, odd or even | 19 of 100 | 92 of 100 | 97 of 100 |
+| Hidden pair | 76 of 100 | 89 of 100 | 94 of 100 |
 
-The truth of the search's winner, of the network without a search and of one team's network.
+The truth is that of the search's winner. For the other two scores it is that of a network which learned from four fifths of the rows, as the scored ones did.
 <!-- /results -->
 
-Without a search the interval nearly keeps its promise. Around the search's own score it does not.
+Around the honest score the interval holds 90 to 97 times in 100. Without a search it does nearly as
+well, 88 to 92 times. It is the choice of the best that breaks it.
 
 ### Where the luck comes from
 
@@ -157,7 +159,8 @@ not take it out.
 
 ### When is a search worth it?
 
-Here every way of choosing gets the same number of features as the genetic search chose:
+Here every way of choosing gets as many features as the genetic search chose. Only the last row keeps
+all of them:
 
 <!-- results:choose -->
 | Way to choose | Real diagnoses | Digits, odd or even | Hidden pair |
@@ -177,9 +180,16 @@ different. Ranking features one by one cannot see it, because each half alone sa
 adding them one at a time mostly fails for the same reason. The genetic search tries whole sets of
 features, and it found both numbers in all 100 repeats.
 
+On the first two, my own rule is part of the problem: every feature costs the search 0.2 points, as
+in my notebook. I ran it again without this price. On the real diagnoses it then keeps 17 of the 30
+measurements instead of 7, and it is 0.3 points behind the network without a search instead of 0.9.
+On the digits the gap goes from 0.8 points to 0.2, which is within chance. So it loses less, but it
+still does not win, and its own score is still 2.8 and 6.2 points too high.
+
 The tool can tell the cases apart. It called the search better than the network without one in 100
 of 100 repeats on the hidden pair and in none on the real diagnoses and the digits. On coin flips it
-said "better" 3 times and "worse" 4 times by mistake. Its test, at the 5% level, allows about 5.
+said "better" 3 times and "worse" 4 times by mistake. Its test, at the 5% level, allows about 5 such
+mistakes, so 7 are within chance.
 
 ## Use it on your own data
 
@@ -193,7 +203,7 @@ honestsearch demo coins       # or cancer, digits, pair
 ```
 
 The file needs a line of column names, a target column with two classes, numbers everywhere else,
-and at least 30 rows. This is what `honestsearch demo coins` prints:
+and at least 30 rows, 10 of each class. This is what `honestsearch demo coins` prints:
 
 ```
 150 rows, 30 features, target class = heads (88 rows)
@@ -235,8 +245,8 @@ The other splits: mean, and the number of splits for each outcome.
 - **Evolution trains the weights slowly, but not because there are many of them.** The notebook says
   that it needs many more loss evaluations and "scales poorly with the number of weights". The first
   half is right: for the same loss it needs about 20 times the work of gradient descent on the digits,
-  and 7 to 10 times on the real diagnoses. The second half is not. The factor is nearly the same for a
-  network with 64 times more weights:
+  and 7 to 10 times on the real diagnoses. The second half is not. With 64 times more weights the
+  factor is nearly the same on the digits, and on the real diagnoses it is even smaller:
 
 <!-- results:weights -->
 | Units | Weights | Loss after 100 epochs of gradient descent | Work the evolution needs for it, as a multiple |
@@ -259,8 +269,9 @@ Digits, odd or even. Medians over 5 to 10 seeds.
 ## 1,000 networks as one
 
 One search trains 5,000 networks. One after the other, Python would spend much of the time between
-the calculations. So all networks of a generation stand side by side in one weight matrix and are
-trained in one go, each on its own features and its own patients:
+the calculations. So the networks of a generation stand side by side in one wide weight matrix (one
+for each activation function) and are trained in one go, each on its own features and its own
+patients:
 
 <!-- results:speed -->
 | Networks at once | One at a time | Together | Times faster |
@@ -313,14 +324,14 @@ training times. All methods and comparisons are in [results/summary.md](results/
 
 ## Limitations
 
-- The teams' networks learn from four fifths of the rows. The honest score is the score of such a
-  network, a little below what the same search reaches with all rows.
+- The honest score is that of one team's network. A team has fewer rows and a quarter of the
+  candidates, so its network can be worse than the winner of one big search: by 10 points on the
+  hidden pair.
 - "The same number of networks" is not the same computing time: a team trains on fewer rows.
 - In a single run the honest score is typically still 1.6 to 3.8 points off, because 150 patients are
   few. The interval says so.
 - The 100 repeats on real data draw from the same 569 patients or 1,797 digits, so they overlap.
-- The search takes 0.2 points off for each feature, as in my notebook. That is why it prefers small
-  networks.
+- The search takes 0.2 points off for each feature, as in my notebook, so it prefers few features.
 - Only questions with two answers, and only small networks with one hidden layer.
 
 ## References

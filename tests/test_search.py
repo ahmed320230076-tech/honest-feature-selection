@@ -64,6 +64,18 @@ def test_penalty_decides_between_equally_accurate_candidates():
     assert fitness.argmax() == 1  # fewest features, and the earlier one of the two
 
 
+def test_without_the_penalty_only_right_answers_count(table):
+    features = np.array([[1] * 10, [1] + [0] * 9], dtype=bool)
+    right = np.array([91, 90])
+    assert search.fitness_of(right, 100, features).argmax() == 1  # 9 features cost 1.8 points
+    np.testing.assert_array_equal(search.fitness_of(right, 100, features, 0), [0.91, 0.9])
+
+    X, y, folds, batches = table
+    rng, space = np.random.default_rng(0), Space(epochs=(5,))
+    trace = genetic_search(X, y, folds, batches, rng, 3, 10, space, penalty=0)
+    np.testing.assert_array_equal(trace.fitness, trace.right.mean(axis=0))
+
+
 def test_first_generation_has_its_own_share_of_features():
     features, genes = Space().draw(np.random.default_rng(0), 2000, 40)
     share = features.mean(axis=1)

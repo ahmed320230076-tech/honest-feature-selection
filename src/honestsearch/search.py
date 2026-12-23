@@ -57,8 +57,8 @@ def no_search(n_features):
     )
 
 
-def fitness_of(right, rows, features):
-    """accuracy - PENALTY * number of features, so that equal fitness gives equal numbers.
+def fitness_of(right, rows, features, penalty=PENALTY):
+    """accuracy - penalty * number of features, so that equal fitness gives equal numbers.
 
     right: how many of `rows` rows each candidate gets right, (..., candidates).
     features: (candidates, features).
@@ -66,7 +66,9 @@ def fitness_of(right, rows, features):
     As two floating point terms, 61/150 - 0.01 and 64/150 - 0.03 differ in the last digit, and the
     later candidate would win a tie. Over one denominator the top is a whole number.
     """
-    rows_per_feature = round(1 / PENALTY)  # 500 rows: one more right answer pays for one feature
+    if not penalty:
+        return right / rows
+    rows_per_feature = round(1 / penalty)  # 500 rows: one more right answer pays for one feature
     return (rows_per_feature * right - rows * features.sum(axis=1)) / (rows_per_feature * rows)
 
 
@@ -103,9 +105,9 @@ def _evaluate(X, y, candidates, folds, batches, seed):
     return right, len(candidates) * (folds.max() + 1)
 
 
-def _trace(candidates, results):
+def _trace(candidates, results, penalty=PENALTY):
     right = np.concatenate([right for right, _ in results], axis=1)
-    fitness = fitness_of(right.sum(axis=0), len(right), candidates.features)
+    fitness = fitness_of(right.sum(axis=0), len(right), candidates.features, penalty)
     return Trace(candidates, right, fitness, int(sum(count for _, count in results)))
 
 
@@ -168,17 +170,19 @@ def breed_new(rng, features, genes, pool, count, space, rounds=100):
     return np.array([*children, *repeats]), np.array([*child_genes, *repeat_genes])
 
 
-def genetic_search(X, y, folds, batches, rng, generations=25, size=40, space=None, seed=0) -> Trace:
+def genetic_search(
+    X, y, folds, batches, rng, generations=25, size=40, space=None, seed=0, penalty=PENALTY
+) -> Trace:
     """`generations` of `size` candidates, each generation bred from the ones before."""
     space = space or Space()
     features, genes = space.draw(rng, size, X.shape[1])
     results = [_evaluate(X, y, space.candidates(features, genes), folds, batches, seed)]
     for _ in range(generations - 1):
-        trace = _trace(space.candidates(features, genes), results)
+        trace = _trace(space.candidates(features, genes), results, penalty)
         pool = parent_pool(trace.fitness, size)
         children, child_genes = breed_new(rng, features, genes, pool, size, space)
         new = space.candidates(children, child_genes)
         results.append(_evaluate(X, y, new, folds, batches, seed))
         features = np.concatenate([features, children])
         genes = np.concatenate([genes, child_genes])
-    return _trace(space.candidates(features, genes), results)
+    return _trace(space.candidates(features, genes), results, penalty)

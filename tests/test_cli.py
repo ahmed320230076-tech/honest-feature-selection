@@ -88,6 +88,18 @@ def test_verdict(search_right, plain_right, expected):
     assert "may be nothing to find" in text
 
 
+def test_only_features_of_five_or_four_teams_are_named():
+    rows = np.arange(40)
+    # Feature a is used by 5 teams, b by 4, c by 3, d by 5.
+    features = np.arange(5)[:, None] < [5, 4, 3, 5]
+    winners = type("Winners", (), {"features": features})
+    found = cli.Teams(0.7, (0.5, 0.8), rows < 28, winners, None, np.full(5, 0.6), 500)
+    y = (rows % 2).astype(float)
+    text = cli.report(cli.Fit(found, rows < 28), y, ["a", "b", "c", "d"], ("no", "yes"), "t")
+    chosen = [line for line in text.splitlines() if "hosen by" in line]
+    assert chosen == ["Chosen by 5 of 5 teams: a, d.", "Chosen by 4 of 5 teams: b."]
+
+
 def test_saved_model_answers_like_the_one_in_memory(fitted, capsys):
     folder, _, _ = fitted
     X, y, _, _ = data.read_csv(folder / "data.csv", "kind")
