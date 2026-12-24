@@ -507,3 +507,19 @@ def test_the_saved_row_of_seed_42_gives_the_numbers_printed_in_the_notebook():
         ((validation, test),) = [line[-2:] for line in table if " ".join(line).startswith(start)]
         assert f"{float(row[column]):.4f}" == test
         assert f"{float(row[column + '_validation']):.4f}" == validation
+
+
+def test_workers_start_fresh_on_every_system(monkeypatch):
+    """A copy of a process that has used threads can hang (it did, on Linux with Python 3.13)."""
+    asked = []
+
+    class Context:
+        def Pool(self, processes, initializer):
+            asked.append((processes, initializer))
+            return "the workers"
+
+    monkeypatch.setattr(
+        run.multiprocessing, "get_context", lambda way: asked.append(way) or Context()
+    )
+    assert run.start_workers(3) == "the workers"
+    assert asked == ["spawn", (3, run.ignore_ctrl_c)]
