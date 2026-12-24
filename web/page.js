@@ -13,6 +13,8 @@
   const DOT_UP = [0, -1, 1, -2, 2, -3, 3, -4, 4].map((k) => k * DOT_GAP); // places above and below
   const DOT_ASIDE = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6].map((k) => (k * DOT_GAP) / 2);
   const ROW = 104; // height of one row of the strip chart
+  const NAME_INDENT = 23; // from the end of a line to its name, with a short stroke between them
+  const REFERENCE_INDENT = 11;
   const SVG = "http://www.w3.org/2000/svg";
   const SERIES = [
     { key: "reported", name: "reported", short: "reported" },
@@ -245,6 +247,25 @@
     return node;
   }
 
+  /* Fonts differ from computer to computer, so the charts measure their texts. */
+  const pen = document.createElement("canvas").getContext("2d");
+  function widthOf(text) {
+    pen.font = `12px ${getComputedStyle(document.body).fontFamily}`; // the size of both charts in style.css
+    return pen.measureText(text).width;
+  }
+
+  /* In a narrow chart a long name goes on two lines: "always" above "'benign' 63%". */
+  const referenceLines = (narrow) => (narrow ? referenceWords().split(/ (?=')/) : [referenceWords()]);
+
+  /* Room at the right for the names at the line ends. */
+  function roomForNames(narrow) {
+    const names = SERIES.map(({ name, short }) => (narrow ? short : `${name} 100%`));
+    return 3 + Math.max(
+      ...names.map((name) => NAME_INDENT + widthOf(name)),
+      ...referenceLines(narrow).map((line) => REFERENCE_INDENT + widthOf(line)),
+    );
+  }
+
   /* The range of the y axis: fixed for each kind of data, wider only if a value needs it. */
   function yRange() {
     let [low, high] = [0.5, 1];
@@ -263,8 +284,8 @@
     const width = $("chart").clientWidth;
     const narrow = width < 560;
     const height = narrow ? 280 : 340;
-    const left = 40;
-    const right = width - (narrow ? 86 : 140);
+    const left = Math.max(40, 8 + widthOf("100%"));
+    const right = width - roomForNames(narrow);
     const top = 10;
     const bottom = height - 40;
     const [low, high] = yRange();
@@ -277,7 +298,7 @@
   }
 
   function drawAxes(svg) {
-    const { x, y, left, right, bottom, low, high, narrow } = scale;
+    const { x, y, width, left, right, bottom, low, high, narrow } = scale;
     for (let i = Math.round(low * 10); i <= Math.round(high * 10); i++) {
       add(svg, "line", { class: "grid", x1: left, x2: right, y1: y(i / 10), y2: y(i / 10) });
       add(svg, "text", { class: "tick", x: left - 6, y: y(i / 10) + 4, "text-anchor": "end" }, `${i * 10}%`);
@@ -288,8 +309,10 @@
       add(svg, "line", { class: "axis", x1: x(n), x2: x(n), y1: bottom, y2: bottom + 4 });
       add(svg, "text", { class: "tick", x: x(n), y: bottom + 17, "text-anchor": "middle" }, label);
     }
-    add(svg, "text", { class: "tick", x: (left + right) / 2, y: bottom + 34, "text-anchor": "middle" },
-      "candidates tried (each step is ten times more)");
+    const middle = (left + right) / 2;
+    const title = "candidates tried (each step is ten times more)";
+    const fits = widthOf(title) / 2 < Math.min(middle, width - middle);
+    add(svg, "text", { class: "tick", x: middle, y: bottom + 34, "text-anchor": "middle" }, fits ? title : "candidates tried");
   }
 
   /* Names at the line ends must not overlap: push neighbours apart until there is room. */
@@ -311,8 +334,7 @@
     const { x, y, right, top, bottom, narrow } = scale;
     const end = run.history.at(-1);
     const { share } = L.reference(problem);
-    // Where there is little room, a long name goes on two lines: "always" above "'benign' 63%".
-    const lines = narrow ? referenceWords().split(/ (?=')/) : [referenceWords()];
+    const lines = referenceLines(narrow);
     const labels = [{ at: y(share), x: right, style: "reference", text: lines[0], second: lines[1] }];
     for (const { key, name, short, style } of end ? SERIES : []) {
       const text = narrow ? short : `${name} ${percent(end[key])}`;
@@ -326,7 +348,7 @@
         add(svg, "rect", { class: `stroke ${label.style}`, x: from + 11, y: label.to - 1.5, width: 9, height: 3 });
         add(svg, "circle", { class: `dot ${label.style}`, cx: from, cy: label.at, r: 4 });
       }
-      const indent = label.style === "reference" ? 11 : 23;
+      const indent = label.style === "reference" ? REFERENCE_INDENT : NAME_INDENT;
       const text = add(svg, "text", { class: "name", x: from + indent, y: label.to + (label.second ? -3 : 4) }, label.text);
       if (label.second) add(text, "tspan", { x: from + indent, dy: 14 }, label.second);
     }
@@ -522,7 +544,8 @@
     const height = SERIES.length * ROW + 36;
     const bottom = SERIES.length * ROW;
     const [low, high] = yRange();
-    const x = (share) => 18 + ((share - low) / (high - low)) * (width - 36);
+    const edge = Math.max(18, 2 + widthOf("100%") / 2); // half of a label at both ends
+    const x = (share) => edge + ((share - low) / (high - low)) * (width - 2 * edge);
     const svg = document.createElementNS(SVG, "svg");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.setAttribute("height", height);

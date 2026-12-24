@@ -326,23 +326,30 @@ describe("the page in a browser", { skip: browser ? false : missing, timeout: 18
     assert.equal(await text("many-start"), "Continue");
   });
 
-  test("360 pixels wide: nothing scrolls sideways or leaves the charts", async () => {
-    await view(360);
+  test("nothing scrolls sideways or leaves the charts, on a phone and in a wider font", async () => {
     for (const data of ["coins", "real"]) {
+      await view(360);
       await go(`#data=${data}`);
       await click("#start");
       await click("#many-start");
       await until(`document.getElementById("many-rows").children.length >= 3`);
       await click("#many-start");
       await run(`document.querySelectorAll("details").forEach((d) => (d.open = true))`);
-      assert.equal(await run("innerWidth"), 360);
-      assert.ok((await run("document.documentElement.scrollWidth")) <= 360, `${data} is too wide`);
-      const outside = await run(`[...document.querySelectorAll("#chart text, #chart tspan, #strip text")]
-        .filter((t) => { const a = t.getBoundingClientRect(), b = t.closest("svg").getBoundingClientRect();
-          return a.right > b.right + 1 || a.left < b.left - 1; }).map((t) => t.textContent)`);
-      assert.deepEqual(outside, [], data);
+      // The usual font of a Linux computer is wider than that of Windows. Verdana is as wide.
+      for (const font of ["", "Verdana, 'DejaVu Sans', sans-serif"]) {
+        for (const width of [360, 1200]) {
+          await view(width);
+          await run(`document.body.style.fontFamily = "${font}"; dispatchEvent(new Event("resize"))`);
+          const what = `${data}, ${width} pixels, ${font || "own font"}`;
+          assert.equal(await run("innerWidth"), width);
+          assert.ok((await run("document.documentElement.scrollWidth")) <= width, `${what}: too wide`);
+          const outside = await run(`[...document.querySelectorAll("#chart text, #chart tspan, #strip text")]
+            .filter((t) => { const a = t.getBoundingClientRect(), b = t.closest("svg").getBoundingClientRect();
+              return a.right > b.right + 1 || a.left < b.left - 1; }).map((t) => t.textContent)`);
+          assert.deepEqual(outside, [], what);
+        }
+      }
     }
-    await view(1200);
   });
 
   test("dark mode has its own colours", async () => {
