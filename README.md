@@ -1,5 +1,7 @@
 # Honest feature selection
 
+[![tests](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+
 Let a program try 1,000 small neural networks, each with its own features and settings, and keep the
 one with the best score. That score is too good: the best of 1,000 tries was also a lucky one.
 
@@ -354,9 +356,12 @@ training times. All methods and comparisons are in [results/summary.md](results/
 - Varma and Simon (2006), [Bias in error estimation when using cross-validation for model
   selection](https://pmc.ncbi.nlm.nih.gov/articles/PMC1397873), BMC Bioinformatics 7:91.
 
-The data are Breast Cancer Wisconsin (Diagnostic) by Wolberg, Mangasarian, Street and Street, and
-the handwritten digits, both from the UCI Machine Learning Repository, as they come with
-scikit-learn. `web/patients.js` holds a copy of the breast cancer data (CC BY 4.0).
+The data are [Breast Cancer Wisconsin
+(Diagnostic)](https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic) by Wolberg,
+Mangasarian, Street and Street, and [Optical Recognition of Handwritten
+Digits](https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits) by Alpaydin
+and Kaynak, both from the UCI Machine Learning Repository (CC BY 4.0), as they come with scikit-learn.
+`web/patients.js` holds a copy of the breast cancer data.
 
 This began as a course project. The original notebook is in
 [notebooks/](notebooks/original_notebook.ipynb).
